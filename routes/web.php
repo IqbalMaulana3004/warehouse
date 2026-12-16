@@ -77,5 +77,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/pengaturan', [SettingController::class, 'index'])->name('settings.index');
     Route::put('/pengaturan', [SettingController::class, 'update'])->name('settings.update');
+    Route::put('/pengaturan/password', [SettingController::class, 'updatePassword'])->name('settings.password');
+    Route::get('/pengaturan/password', fn () => redirect()->route('settings.index'));
     Route::get('/pengaturan/backup-json', [SettingController::class, 'backupJson'])->name('settings.backup');
 });
