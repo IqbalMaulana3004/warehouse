@@ -147,7 +147,26 @@
                 <td class="py-3 px-4 font-mono-tabular text-xs">{{ $row->sn_msisdn ?: '-' }}</td>
                 <td class="py-3 px-4 font-mono-tabular text-xs text-[var(--text-muted)]">{{ $row->imei_iccid ?: '-' }}</td>
                 <td class="py-3 px-4 text-xs">{{ $row->location }}</td>
-                <td class="py-3 px-4 text-right">
+                <td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
+                  <button
+                    type="button"
+                    onclick="openEditInboundModal(this)"
+                    data-url="{{ Route::has('inbound.update') ? route('inbound.update', $row->id) : url('/inventori/inbound/' . $row->id) }}"
+                    data-date="{{ $row->inbound_date }}"
+                    data-item-id="{{ $row->item_id }}"
+                    data-qty="{{ $row->qty }}"
+                    data-remaining="{{ $row->remaining_qty }}"
+                    data-status="{{ $row->device_status }}"
+                    data-batch="{{ $row->batch }}"
+                    data-box="{{ $row->no_box }}"
+                    data-sn="{{ $row->sn_msisdn }}"
+                    data-imei="{{ $row->imei_iccid }}"
+                    data-anydesk="{{ $row->anydesk }}"
+                    data-remarks="{{ $row->remarks }}"
+                    class="text-xs font-medium text-[var(--accent-primary)] hover:underline"
+                  >
+                    Ubah
+                  </button>
                   <form method="POST" action="{{ route('inbound.destroy', $row->id) }}" class="inline">
                     @csrf
                     @method('DELETE')
@@ -514,6 +533,102 @@
       <div class="pt-3 border-t border-[var(--border-hairline)] flex justify-end gap-3">
         <button type="button" onclick="closeModal('modal-tambah-inbound')" class="px-4 py-2 rounded-lg text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]">Batal</button>
         <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)]">Simpan Inbound</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{{-- Modal Ubah Inbound --}}
+<div id="modal-edit-inbound" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/30">
+  <div class="w-full max-w-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-xl shadow-lg overflow-hidden">
+    <div class="px-6 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
+      <h2 class="text-base font-semibold text-[var(--text-primary)]">Ubah Data Inbound</h2>
+      <button type="button" onclick="closeModal('modal-edit-inbound')" class="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]">✕</button>
+    </div>
+    <form id="form-edit-inbound" method="POST" action="" class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+      @csrf
+      @method('PUT')
+
+      <div class="p-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div>
+          <p class="text-xs font-semibold text-[var(--text-primary)]">Perbaiki SN / Nomor / IMEI via Scan</p>
+          <p class="text-[11px] text-[var(--text-secondary)]">Gunakan Foto, QR Code, atau Barcode jika sebelumnya salah input.</p>
+        </div>
+        <button
+          type="button"
+          onclick="openSmartScanner('inbound-edit')"
+          class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-primary)]/30 hover:bg-[var(--accent-primary)] hover:text-white transition-colors whitespace-nowrap shrink-0"
+        >
+          Scan Ulang
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Tanggal Masuk</label>
+          <input id="edit-inb-date" name="inbound_date" type="date" required class="w-full px-3.5 py-2 text-sm rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-hairline)] font-mono-tabular" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Total Qty Masuk</label>
+          <input id="edit-inb-qty" name="qty" type="number" min="1" required class="w-full px-3.5 py-2 text-sm rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-hairline)] font-mono-tabular" />
+          <p id="edit-inb-qty-hint" class="mt-1 text-[11px] text-[var(--text-muted)]"></p>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Barang (Code ID)</label>
+        <select id="edit-inb-item" name="item_id" required class="w-full px-3.5 py-2 text-sm rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-hairline)]">
+          <option value="">-- Pilih Barang --</option>
+          @foreach($items ?? [] as $it)
+            <option value="{{ $it->id }}" data-desc="{{ $it->description }}">{{ $it->code_id }} — {{ $it->description }}</option>
+          @endforeach
+        </select>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Device Status</label>
+          <select id="edit-inb-status" name="device_status" required class="w-full px-3.5 py-2 text-sm rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-hairline)]">
+            <option value="Ready">Ready</option>
+            <option value="Penarikan">Penarikan</option>
+            <option value="Broken">Broken (Otomatis masuk Defect)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Batch</label>
+          <input id="edit-inb-batch" name="batch" type="text" maxlength="50" class="w-full px-3.5 py-2 text-sm rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-hairline)]" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">No. Box</label>
+          <input id="edit-inb-box" name="no_box" type="text" maxlength="50" class="w-full px-3.5 py-2 text-sm rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-hairline)]" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">SN / MSISDN</label>
+          <input id="edit-inb-sn" name="sn_msisdn" type="text" maxlength="100" class="w-full px-3.5 py-2 text-sm rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-hairline)] font-mono-tabular" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">IMEI / ICCID</label>
+          <input id="edit-inb-imei" name="imei_iccid" type="text" maxlength="100" class="w-full px-3.5 py-2 text-sm rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-hairline)] font-mono-tabular" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Anydesk</label>
+          <input id="edit-inb-anydesk" name="anydesk" type="text" maxlength="50" class="w-full px-3.5 py-2 text-sm rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-hairline)] font-mono-tabular" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Remarks</label>
+          <input id="edit-inb-remarks" name="remarks" type="text" class="w-full px-3.5 py-2 text-sm rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-hairline)]" />
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-[var(--border-hairline)] flex justify-end gap-3">
+        <button type="button" onclick="closeModal('modal-edit-inbound')" class="px-4 py-2 rounded-lg text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]">Batal</button>
+        <button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)]">Simpan Perubahan</button>
       </div>
     </form>
   </div>
@@ -1136,6 +1251,34 @@
     }
   }
 
+  function openEditInboundModal(btn) {
+    const form = document.getElementById('form-edit-inbound');
+    form.action = btn.dataset.url;
+
+    const qty = parseInt(btn.dataset.qty || '1', 10);
+    const remaining = parseInt(btn.dataset.remaining || String(qty), 10);
+    const used = Math.max(0, qty - remaining);
+
+    document.getElementById('edit-inb-date').value = btn.dataset.date || '';
+    document.getElementById('edit-inb-item').value = btn.dataset.itemId || '';
+
+    const qtyInput = document.getElementById('edit-inb-qty');
+    qtyInput.value = qty;
+    qtyInput.min = Math.max(1, used);
+    document.getElementById('edit-inb-qty-hint').textContent = used > 0
+      ? 'Minimal ' + used + ' unit (sudah keluar Outbound/Defect).'
+      : 'Sisa di gudang: ' + remaining + ' unit.';
+
+    document.getElementById('edit-inb-status').value = btn.dataset.status || 'Ready';
+    document.getElementById('edit-inb-batch').value = btn.dataset.batch || '';
+    document.getElementById('edit-inb-box').value = btn.dataset.box || '';
+    document.getElementById('edit-inb-sn').value = btn.dataset.sn || '';
+    document.getElementById('edit-inb-imei').value = btn.dataset.imei || '';
+    document.getElementById('edit-inb-anydesk').value = btn.dataset.anydesk || '';
+    document.getElementById('edit-inb-remarks').value = btn.dataset.remarks || '';
+    openModal('modal-edit-inbound');
+  }
+
   function openEditOpnameModal(btn) {
     document.getElementById('form-edit-opname').action = btn.dataset.url;
     document.getElementById('edit-opn-qty').value = btn.dataset.qty || 1;
@@ -1168,14 +1311,18 @@
     if (target === 'outbound') {
       titleEl.textContent = 'Scan Cari Barang Gudang (Outbound)';
       applyBtn.textContent = 'Cari & Pilih Barang';
+    } else if (target === 'inbound-edit') {
+      titleEl.textContent = 'Smart Scan Ubah Data Inbound';
+      applyBtn.textContent = 'Terapkan ke Form Ubah';
     } else {
       titleEl.textContent = 'Smart Scan Input Inbound';
       applyBtn.textContent = 'Terapkan ke Form Inbound';
     }
 
     let guessedDevice = 'auto';
-    if (target === 'inbound') {
-      const sel = document.getElementById('inbound-item-select');
+    if (target === 'inbound' || target === 'inbound-edit') {
+      const selId = target === 'inbound-edit' ? 'edit-inb-item' : 'inbound-item-select';
+      const sel = document.getElementById(selId);
       const opt = sel && sel.options[sel.selectedIndex];
       if (opt && opt.dataset.desc) {
         guessedDevice = detectDeviceFromDescription(opt.dataset.desc);
@@ -1542,6 +1689,13 @@
     if (scanTargetForm === 'inbound') {
       if (snVal) document.getElementById('inbound-sn').value = snVal;
       if (imeiVal) document.getElementById('inbound-imei').value = imeiVal;
+      closeSmartScanner();
+      return;
+    }
+
+    if (scanTargetForm === 'inbound-edit') {
+      if (snVal) document.getElementById('edit-inb-sn').value = snVal;
+      if (imeiVal) document.getElementById('edit-inb-imei').value = imeiVal;
       closeSmartScanner();
       return;
     }

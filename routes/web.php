@@ -37,7 +37,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('/{item}', [ItemController::class, 'destroy'])->name('destroy');
     });
 
-
+    Route::put('/inventori/inbound/{inbound}', [InboundController::class, 'update'])->name('inbound.update');
     Route::prefix('inventori')->group(function () {
         Route::get('/stok', [StockController::class, 'index'])->name('stock.index');
 
