@@ -64,76 +64,106 @@ class ItemController extends Controller
 
     public function store(Request $request)
     {
-        $request->merge([
-            'code_id' => trim((string) $request->code_id),
-        ]);
-
         $validated = $request->validate([
-            'code_id'       => ['required', 'string', 'max:20', 'unique:items,code_id'],
+            'code_id'       => ['required', 'string', 'max:20', Rule::unique('items', 'code_id')],
             'description'   => ['required', 'string', 'max:150'],
             'category_id'   => ['required', 'exists:categories,id'],
             'unit'          => ['required', 'string', 'max:30'],
             'opening_stock' => ['nullable', 'integer', 'min:0'],
-            'transfer_qty'  => ['nullable', 'integer', 'min:0'],
             'min_stock'     => ['nullable', 'integer', 'min:0'],
+        ], [
+            'code_id.unique' => 'Code ID tersebut sudah ada di dalam tabel Daftar Barang.',
         ]);
 
-        $warehouse = Warehouse::firstOrCreate(
-            ['code' => 'WH 009'],
-            [
-                'doc_code'          => 'WHBJM',
-                'name'              => 'Kota Banjarmasin',
-                'manager_name'      => 'Iqbal Maulana',
-                'default_min_stock' => 5,
-            ]
-        );
+        $normalizedName = mb_strtolower(trim(preg_replace('/\s+/', ' ', $validated['description'])));
+
+        $existsName = Item::whereRaw('LOWER(TRIM(description)) = ?', [$normalizedName])->exists();
+        if ($existsName) {
+            return back()
+                ->withInput()
+                ->withErrors(['description' => 'Barang "' . trim($validated['description']) . '" sudah ada di dalam tabel, tidak bisa ditambah lagi.']);
+        }
 
         Item::create([
+            'warehouse_id'  => $request->user()->warehouse_id ?? 1,
             'category_id'   => $validated['category_id'],
-            'warehouse_id'  => $warehouse->id,
-            'code_id'       => $validated['code_id'],
-            'description'   => $validated['description'],
-            'unit'          => $validated['unit'],
+            'code_id'       => trim($validated['code_id']),
+            'description'   => trim($validated['description']),
+            'unit'          => trim($validated['unit']),
             'opening_stock' => $validated['opening_stock'] ?? 0,
-            'transfer_qty'  => $validated['transfer_qty'] ?? 0,
-            'min_stock'     => $validated['min_stock'] ?? $warehouse->default_min_stock,
+            'min_stock'     => $validated['min_stock'] ?? 5,
         ]);
 
-        return redirect()
-            ->route('items.index')
-            ->with('success', 'Barang berhasil ditambahkan.');
+        return redirect()->route('items.index')->with('success', 'Barang baru berhasil ditambahkan.');
     }
 
     public function update(Request $request, Item $item)
     {
-        $request->merge([
-            'code_id' => trim((string) $request->code_id),
-        ]);
-
         $validated = $request->validate([
             'code_id'       => ['required', 'string', 'max:20', Rule::unique('items', 'code_id')->ignore($item->id)],
             'description'   => ['required', 'string', 'max:150'],
             'category_id'   => ['required', 'exists:categories,id'],
             'unit'          => ['required', 'string', 'max:30'],
             'opening_stock' => ['nullable', 'integer', 'min:0'],
-            'transfer_qty'  => ['nullable', 'integer', 'min:0'],
             'min_stock'     => ['nullable', 'integer', 'min:0'],
+        ], [
+            'code_id.unique' => 'Code ID tersebut sudah dipakai oleh barang lain.',
         ]);
+
+        $normalizedName = mb_strtolower(trim(preg_replace('/\s+/', ' ', $validated['description'])));
+
+        $existsName = Item::where('id', '!=', $item->id)
+            ->whereRaw('LOWER(TRIM(description)) = ?', [$normalizedName])
+            ->exists();
+
+        if ($existsName) {
+            return back()
+                ->withInput()
+                ->withErrors(['description' => 'Nama barang "' . trim($validated['description']) . '" sudah dipakai barang lain di tabel.']);
+        }
 
         $item->update([
             'category_id'   => $validated['category_id'],
-            'code_id'       => $validated['code_id'],
-            'description'   => $validated['description'],
-            'unit'          => $validated['unit'],
-            'opening_stock' => $validated['opening_stock'] ?? 0,
-            'transfer_qty'  => $validated['transfer_qty'] ?? 0,
-            'min_stock'     => $validated['min_stock'] ?? 5,
+            'code_id'       => trim($validated['code_id']),
+            'description'   => trim($validated['description']),
+            'unit'          => trim($validated['unit']),
+            'opening_stock' => $validated['opening_stock'] ?? $item->opening_stock,
+            'min_stock'     => $validated['min_stock'] ?? $item->min_stock,
         ]);
 
-        return redirect()
-            ->route('items.index')
-            ->with('success', 'Data barang berhasil diperbarui.');
+        return redirect()->route('items.index')->with('success', 'Data barang berhasil diperbarui.');
     }
+
+    // public function update(Request $request, Item $item)
+    // {
+    //     $request->merge([
+    //         'code_id' => trim((string) $request->code_id),
+    //     ]);
+
+    //     $validated = $request->validate([
+    //         'code_id'       => ['required', 'string', 'max:20', Rule::unique('items', 'code_id')->ignore($item->id)],
+    //         'description'   => ['required', 'string', 'max:150'],
+    //         'category_id'   => ['required', 'exists:categories,id'],
+    //         'unit'          => ['required', 'string', 'max:30'],
+    //         'opening_stock' => ['nullable', 'integer', 'min:0'],
+    //         'transfer_qty'  => ['nullable', 'integer', 'min:0'],
+    //         'min_stock'     => ['nullable', 'integer', 'min:0'],
+    //     ]);
+
+    //     $item->update([
+    //         'category_id'   => $validated['category_id'],
+    //         'code_id'       => $validated['code_id'],
+    //         'description'   => $validated['description'],
+    //         'unit'          => $validated['unit'],
+    //         'opening_stock' => $validated['opening_stock'] ?? 0,
+    //         'transfer_qty'  => $validated['transfer_qty'] ?? 0,
+    //         'min_stock'     => $validated['min_stock'] ?? 5,
+    //     ]);
+
+    //     return redirect()
+    //         ->route('items.index')
+    //         ->with('success', 'Data barang berhasil diperbarui.');
+    // }
 
     public function destroy(Item $item)
     {

@@ -7,6 +7,7 @@ use App\Models\Inbound;
 use App\Models\Warehouse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class InboundController extends Controller
 {
@@ -26,6 +27,41 @@ class InboundController extends Controller
         ]);
 
         $isBroken = $validated['device_status'] === 'Broken';
+
+        $sn = trim((string) ($validated['sn_msisdn'] ?? ''));
+        $imei = trim((string) ($validated['imei_iccid'] ?? ''));
+
+        if ($sn !== '' && $sn !== '-') {
+            $normSn = strtoupper($sn);
+
+            $dupInboundSn = Inbound::where('remaining_qty', '>', 0)
+                ->whereRaw('UPPER(TRIM(sn_msisdn)) = ?', [$normSn])
+                ->exists();
+
+            $dupDefectSn = Defect::where('remaining_qty', '>', 0)
+                ->whereRaw('UPPER(TRIM(serial_number)) = ?', [$normSn])
+                ->exists();
+
+            if ($dupInboundSn || $dupDefectSn) {
+                return back()
+                    ->withInput()
+                    ->with('error', "Gagal menyimpan: SN / MSISDN \"{$sn}\" sudah ada di dalam tabel stok gudang (Inbound/Defect).");
+            }
+        }
+
+        if ($imei !== '' && $imei !== '-') {
+            $normImei = strtoupper($imei);
+
+            $dupInboundImei = Inbound::where('remaining_qty', '>', 0)
+                ->whereRaw('UPPER(TRIM(imei_iccid)) = ?', [$normImei])
+                ->exists();
+
+            if ($dupInboundImei) {
+                return back()
+                    ->withInput()
+                    ->with('error', "Gagal menyimpan: IMEI / ICCID \"{$imei}\" sudah ada di dalam tabel Inbound.");
+            }
+        }
 
         DB::transaction(function () use ($validated, $isBroken) {
             $inbound = Inbound::create([

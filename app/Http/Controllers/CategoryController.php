@@ -34,10 +34,20 @@ class CategoryController extends Controller
             'code' => strtoupper(trim((string) $request->code)),
         ]);
 
+        // $validated = $request->validate([
+        //     'code'        => ['required', 'string', 'max:20', 'unique:categories,code'],
+        //     'name'        => ['required', 'string', 'max:100'],
+        //     'description' => ['nullable', 'string', 'max:1000'],
+        // ]);
+
+        // Di store():
         $validated = $request->validate([
-            'code'        => ['required', 'string', 'max:20', 'unique:categories,code'],
-            'name'        => ['required', 'string', 'max:100'],
-            'description' => ['nullable', 'string', 'max:1000'],
+            'code'        => ['required', 'string', 'max:20', Rule::unique('categories', 'code')],
+            'name'        => ['required', 'string', 'max:100', Rule::unique('categories', 'name')],
+            'description' => ['nullable', 'string', 'max:255'],
+        ], [
+            'code.unique' => 'Kode kategori sudah terdaftar.',
+            'name.unique' => 'Nama kategori sudah ada di dalam tabel.',
         ]);
 
         Category::create($validated);
@@ -53,12 +63,22 @@ class CategoryController extends Controller
             'code' => strtoupper(trim((string) $request->code)),
         ]);
 
+        // $validated = $request->validate([
+        //     'code'        => ['required', 'string', 'max:20', Rule::unique('categories', 'code')->ignore($category->id)],
+        //     'name'        => ['required', 'string', 'max:100'],
+        //     'description' => ['nullable', 'string', 'max:1000'],
+        // ]);
+
+        // Di update(Request $request, Category $category):
         $validated = $request->validate([
             'code'        => ['required', 'string', 'max:20', Rule::unique('categories', 'code')->ignore($category->id)],
-            'name'        => ['required', 'string', 'max:100'],
-            'description' => ['nullable', 'string', 'max:1000'],
+            'name'        => ['required', 'string', 'max:100', Rule::unique('categories', 'name')->ignore($category->id)],
+            'description' => ['nullable', 'string', 'max:255'],
+        ], [
+            'code.unique' => 'Kode kategori sudah dipakai kategori lain.',
+            'name.unique' => 'Nama kategori sudah dipakai kategori lain.',
         ]);
-
+        
         $category->update($validated);
 
         return redirect()

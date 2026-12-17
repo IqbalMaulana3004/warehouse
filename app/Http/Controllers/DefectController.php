@@ -23,6 +23,35 @@ class DefectController extends Controller
             'remarks'       => ['nullable', 'string', 'max:1000'],
         ]);
 
+        $sn = trim((string) ($validated['serial_number'] ?? ''));
+
+        if ($sn !== '' && $sn !== '-') {
+            $normSn = strtoupper($sn);
+
+            $dupDefect = Defect::where('remaining_qty', '>', 0)
+                ->whereRaw('UPPER(TRIM(serial_number)) = ?', [$normSn])
+                ->exists();
+
+            if ($dupDefect) {
+                return back()
+                    ->withInput()
+                    ->with('error', "Gagal menyimpan: Barang dengan SN \"{$sn}\" sudah ada di dalam tabel Defect.");
+            }
+
+            // Jika input manual (tidak memilih dropdown Inbound), cek apakah SN sedang aktif di Inbound
+            if (empty($validated['inbound_id'])) {
+                $existsInInbound = Inbound::where('remaining_qty', '>', 0)
+                    ->whereRaw('UPPER(TRIM(sn_msisdn)) = ?', [$normSn])
+                    ->exists();
+
+                if ($existsInInbound) {
+                    return back()
+                        ->withInput()
+                        ->with('error', "SN \"{$sn}\" masih tercatat di tabel Inbound. Pilih barang tersebut lewat dropdown 'Ambil dari Barang Inbound' agar tidak dobel.");
+                }
+            }
+        }
+        
         $noDoc = DB::transaction(function () use ($validated) {
             $inbound = null;
 
